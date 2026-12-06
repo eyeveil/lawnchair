@@ -28,6 +28,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.lawnchair.allapps.DrawerSortOrder
 import app.lawnchair.animation.FolderAnimationSpeed
 import app.lawnchair.data.Converters
 import app.lawnchair.font.FontCache
@@ -382,6 +383,13 @@ class PreferenceManager2 @Inject constructor(
         key = booleanPreferencesKey(name = "all_apps_remember_position"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_remember_position),
         onSet = { reloadHelper.reloadGrid() },
+    )
+
+    val drawerSortOrder = preference(
+        key = stringPreferencesKey(name = "drawer_sort_order"),
+        defaultValue = DrawerSortOrder.Alphabetical,
+        parse = { DrawerSortOrder.fromString(it) },
+        save = { it.key },
     )
 
     val showScrollbar = preference(

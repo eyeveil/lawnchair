@@ -30,11 +30,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.lawnchair.allapps.DrawerSortOrder
 import app.lawnchair.preferences.PreferenceAdapter
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
@@ -42,7 +47,11 @@ import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.AppDrawerHapticFeedbackPreference
 import app.lawnchair.ui.preferences.components.NavigationActionPreference
+import app.lawnchair.ui.preferences.components.UsageAccessPermissionDialog
 import app.lawnchair.ui.preferences.components.colorpreference.ColorPreference
+import app.lawnchair.ui.preferences.components.controls.ClickablePreference
+import app.lawnchair.ui.preferences.components.controls.ListPreference
+import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
 import app.lawnchair.ui.preferences.components.controls.SliderPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreferenceWithPreview
@@ -50,6 +59,7 @@ import app.lawnchair.ui.preferences.components.controls.WarningPreference
 import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
+import app.lawnchair.ui.preferences.components.rememberHasUsageAccess
 import app.lawnchair.ui.preferences.navigation.AppDrawerHiddenApps
 import app.lawnchair.ui.preferences.navigation.Predictions
 import com.android.launcher3.InvariantDeviceProfile
@@ -88,6 +98,7 @@ fun AppDrawerPreferences(
                 destination = AppDrawerHiddenApps,
                 subtitle = resources.getQuantityString(R.plurals.apps_count, hiddenApps.size, hiddenApps.size),
             )
+            DrawerSortOrderPreference(prefs2.drawerSortOrder.getAdapter())
             SearchBarPreference(SearchRoute.DRAWER_SEARCH, showLabel = false)
             NavigationActionPreference(
                 label = stringResource(R.string.suggestion_pref_screen_title),
@@ -211,6 +222,41 @@ fun AppDrawerPreferences(
                 adapter = prefs2.showScrollbar.getAdapter(),
             )
         }
+    }
+}
+
+@Composable
+private fun DrawerSortOrderPreference(adapter: PreferenceAdapter<DrawerSortOrder>) {
+    val hasUsageAccess = rememberHasUsageAccess()
+    var showPermissionDialog by remember { mutableStateOf(false) }
+    val entries = remember {
+        listOf(
+            ListPreferenceEntry(DrawerSortOrder.Alphabetical) { stringResource(R.string.drawer_sort_order_alphabetical) },
+            ListPreferenceEntry(DrawerSortOrder.MostUsed) { stringResource(R.string.drawer_sort_order_most_used) },
+        )
+    }
+
+    ListPreference(
+        entries = entries,
+        value = adapter.state.value,
+        onValueChange = {
+            adapter.onChange(it)
+            if (it == DrawerSortOrder.MostUsed && !hasUsageAccess) showPermissionDialog = true
+        },
+        label = stringResource(R.string.drawer_sort_order_label),
+    )
+    ExpandAndShrink(visible = adapter.state.value == DrawerSortOrder.MostUsed && !hasUsageAccess) {
+        ClickablePreference(
+            label = stringResource(R.string.drawer_sort_usage_access_missing_label),
+            subtitle = stringResource(R.string.drawer_sort_usage_access_missing_desc),
+            onClick = { showPermissionDialog = true },
+        )
+    }
+    if (showPermissionDialog) {
+        UsageAccessPermissionDialog(
+            text = stringResource(R.string.drawer_sort_usage_access_desc, stringResource(R.string.derived_app_name)),
+            onDismiss = { showPermissionDialog = false },
+        )
     }
 }
 

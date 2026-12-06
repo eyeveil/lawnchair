@@ -8,13 +8,16 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import app.lawnchair.data.folder.FolderEntry
 import app.lawnchair.data.folder.model.FolderViewModel
+import app.lawnchair.predictions.UsageStatsRanker
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.util.categorizeAppsWithSystemAndGoogle
 import app.lawnchair.util.observeOnce
 import com.android.launcher3.InvariantDeviceProfile.OnIDPChangeListener
 import com.android.launcher3.allapps.AllAppsStore
+import com.android.launcher3.allapps.AppInfoComparator
 import com.android.launcher3.allapps.AlphabeticalAppsList
+import com.android.launcher3.allapps.AlphabeticalAppsList.FastScrollSectionInfo
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem
 import com.android.launcher3.allapps.PrivateProfileManager
 import com.android.launcher3.allapps.WorkProfileManager
@@ -25,6 +28,10 @@ import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.views.ActivityContext
 import com.patrykmichalik.opto.core.onEach
 import java.util.function.Predicate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Suppress("SYNTHETIC_PROPERTY_WITHOUT_JAVA_ORIGIN")
 class LawnchairAlphabeticalAppsList<T>(
@@ -45,6 +52,15 @@ class LawnchairAlphabeticalAppsList<T>(
     private val folderList = mutableListOf<FolderEntry>()
     private val filteredList = mutableListOf<AppInfo>()
 
+    private val usageStatsRanker = UsageStatsRanker(context)
+    private val appNameComparator = AppInfoComparator(context)
+    private var sortOrder = DrawerSortOrder.Alphabetical
+    private var usageScores: Map<String, Double> = emptyMap()
+    private var usageRefreshJob: Job? = null
+
+    /** Most-used order applies only with usage access and some recorded usage. */
+    private val usageOrderActive get() = sortOrder == DrawerSortOrder.MostUsed && usageScores.isNotEmpty()
+
     init {
         context.deviceProfile.inv.addOnChangeListener(this)
         context.lifecycle.addObserver(this)
@@ -56,7 +72,56 @@ class LawnchairAlphabeticalAppsList<T>(
         } catch (t: Throwable) {
             Log.w(TAG, "Failed to initialize hidden apps", t)
         }
+        prefs2.drawerSortOrder.onEach(launchIn = context.lifecycleScope) {
+            sortOrder = it
+            refreshUsageScores()
+        }
         observeFolders()
+    }
+
+    override fun onResume(owner: LifecycleOwner) {
+        refreshUsageScores()
+    }
+
+    /** Reloads usage scores off the main thread and re-sorts the drawer when they change. */
+    private fun refreshUsageScores() {
+        usageRefreshJob?.cancel()
+        if (sortOrder != DrawerSortOrder.MostUsed) {
+            if (usageScores.isNotEmpty()) {
+                usageScores = emptyMap()
+                onAppsUpdated()
+            }
+            return
+        }
+        usageRefreshJob = context.lifecycleScope.launch {
+            val scores = withContext(Dispatchers.IO) {
+                if (UsageStatsRanker.hasUsageAccess(context)) usageStatsRanker.getPackageScores() else emptyMap()
+            }
+            if (scores != usageScores) {
+                usageScores = scores
+                onAppsUpdated()
+            }
+        }
+    }
+
+    private fun sortForDrawer(apps: List<AppInfo>): List<AppInfo> {
+        if (!usageOrderActive) return apps
+        return sortByUsage(apps, { usageScores[it.componentName?.packageName] }, appNameComparator)
+    }
+
+    /**
+     * Adds [apps] in drawer order. In most-used order, every app gets its own
+     * fast scroller section with an empty name, so dragging the scrollbar still
+     * scrolls in proportion and shows no letter popup.
+     */
+    private fun addSortedApps(apps: List<AppInfo>, startPosition: Int): Int {
+        if (!usageOrderActive) return super.addAppsWithSections(apps, startPosition)
+        val sections = fastScrollerSections
+        val firstNewSection = sections.size
+        val position = super.addAppsWithSections(sortForDrawer(apps), startPosition)
+        sections.subList(firstNewSection, sections.size).clear()
+        for (p in startPosition until position) sections.add(FastScrollSectionInfo("", p))
+        return position
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
@@ -88,11 +153,12 @@ class LawnchairAlphabeticalAppsList<T>(
         filteredList.clear()
         var position = startPosition
 
-        // Show app drawer folders only on main profile, to prevent state complexity
+        // Show app drawer folders only on main profile, to prevent state complexity.
+        // Usage stats cover only the main profile, so work and private apps stay alphabetical.
         if (isWorkOrPrivateSpace(appList)) return super.addAppsWithSections(appList, position)
 
         if (!drawerListDefault) {
-            val validApps = appList.mapNotNull { it }
+            val validApps = sortForDrawer(appList.filterNotNull())
             val finalCategorizedApps = categorizeAppsWithSystemAndGoogle(validApps, context)
 
             finalCategorizedApps.forEach { (category, apps) ->
@@ -130,7 +196,7 @@ class LawnchairAlphabeticalAppsList<T>(
                 }
             }
             val remainingApps = appList.filterNot { app -> filteredList.contains(app) && prefs.folderApps.get() }
-            position = super.addAppsWithSections(remainingApps, position)
+            position = addSortedApps(remainingApps.filterNotNull(), position)
         }
 
         return position
