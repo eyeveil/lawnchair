@@ -59,6 +59,8 @@ import com.android.launcher3.logging.StatsLogManager;
 import com.android.launcher3.model.StringCache;
 import com.android.launcher3.views.ActivityContext;
 
+import app.lawnchair.allapps.DrawerSearchBarLayout;
+
 import app.lawnchair.font.FontManager;
 import app.lawnchair.theme.color.tokens.ColorTokens;
 import app.lawnchair.theme.drawable.DrawableTokens;
@@ -182,8 +184,14 @@ public class WorkUtilityView extends LinearLayout implements Insettable,
         if (lp != null) {
             int bottomMargin = getResources().getDimensionPixelSize(R.dimen.work_fab_margin_bottom);
             DeviceProfile dp = ActivityContext.lookupContext(getContext()).getDeviceProfile();
-            if (mActivityContext.getAppsView().isSearchBarFloating()
-                    || mActivityContext.getAppsView().isSearchBarAtBottom()) {
+            ActivityAllAppsContainerView<?> appsView = mActivityContext.getAppsView();
+            if (appsView.isSearchBarAtBottom()) {
+                // LC-Note: The translation already lifts this view by the navigation bar or
+                // keyboard, so only clear the drawer search bar resting above it.
+                bottomMargin = DrawerSearchBarLayout.INSTANCE.workButtonBottomMargin(
+                        bottomMargin, appsView.getBottomSearchGap(),
+                        appsView.getSearchBarHeight());
+            } else if (appsView.isSearchBarFloating()) {
                 bottomMargin += dp.getHotseatProfile().getQsbHeight();
             }
 

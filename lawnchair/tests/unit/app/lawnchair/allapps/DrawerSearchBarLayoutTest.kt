@@ -38,6 +38,22 @@ class DrawerSearchBarLayoutTest {
     }
 
     @Test
+    fun workButtonKeepsItsMarginAboveTheBar() {
+        val base = 53
+        val gap = 21
+        val bar = 158
+        val margin = DrawerSearchBarLayout.workButtonBottomMargin(base, gap, bar)
+        // (navigation bar inset, IME inset) pairs, including a missing or short hotseat bar.
+        for ((nav, ime) in listOf(63 to 0, 0 to 0, 63 to 800, 126 to 0)) {
+            // WorkUtilityView translates itself up by max(ime, nav).
+            val buttonBottom = margin + maxOf(ime, nav)
+            val lift = DrawerSearchBarLayout.keyboardLift(ime, nav)
+            val barTop = DrawerSearchBarLayout.searchBarClearance(nav, gap, bar) + lift
+            assertEquals(base, buttonBottom - barTop)
+        }
+    }
+
+    @Test
     fun contentTopClearsStatusBarOrSheetHandle() {
         assertEquals(84, DrawerSearchBarLayout.contentTopMargin(statusBarInset = 66, gap = 18, onSheet = false, sheetHandleHeight = 70))
         assertEquals(70, DrawerSearchBarLayout.contentTopMargin(statusBarInset = 66, gap = 18, onSheet = true, sheetHandleHeight = 70))
