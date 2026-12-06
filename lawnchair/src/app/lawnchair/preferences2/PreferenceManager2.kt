@@ -622,6 +622,11 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = context.resources.getBoolean(R.bool.config_default_enable_fuzzy_search),
     )
 
+    val enableTypoTolerance = preference(
+        key = booleanPreferencesKey(name = "enable_typo_tolerance"),
+        defaultValue = true,
+    )
+
     val closingAppOverlay = preference(
         key = stringPreferencesKey(name = "closing_app_overlay"),
         defaultValue = FullScreenOverlayMode.fromValue(context.resources.getString(R.string.config_default_overlay)),
@@ -879,7 +884,7 @@ class PreferenceManager2 @Inject constructor(
 
     val homePressGestureHandler = serializablePreference<GestureHandlerConfig>(
         key = stringPreferencesKey("home_press_gesture_handler"),
-        defaultValue = GestureHandlerConfig.NoOp,
+        defaultValue = GestureHandlerConfig.OpenAppSearch,
     )
 
     val backPressGestureHandler = serializablePreference<GestureHandlerConfig>(

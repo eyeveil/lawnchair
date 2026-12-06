@@ -5,7 +5,7 @@ import android.os.Handler
 import android.util.AttributeSet
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
-import app.lawnchair.search.algorithms.SearchUtils
+import app.lawnchair.search.algorithms.engine.provider.apps.AppSearchProvider
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.Utilities
 import com.android.launcher3.allapps.BaseAllAppsAdapter
@@ -31,14 +31,7 @@ class TaskbarAppsSearchContainerLayout(context: Context, attrs: AttributeSet?) :
                 appState.model.enqueueModelUpdateTask { _, _, apps ->
                     if (generation.get() != request) return@enqueueModelUpdateTask
 
-                    val hiddenApps = prefs.hiddenApps.firstCached()
-                    val hiddenAppsInSearch = prefs.hiddenAppsInSearch.firstCached()
-                    val maxResults = prefs.maxAppSearchResultCount.firstCached()
-                    val results = if (prefs.enableFuzzySearch.firstCached()) {
-                        SearchUtils.fuzzySearch(apps.data, query, maxResults, hiddenApps, hiddenAppsInSearch)
-                    } else {
-                        SearchUtils.normalSearch(apps.data, query, maxResults, hiddenApps, hiddenAppsInSearch)
-                    }
+                    val results = AppSearchProvider.searchApps(context, query, apps.data)
                     val items = ArrayList(results.map { AdapterItem.asApp(it) })
                     if (items.isEmpty()) {
                         items.add(

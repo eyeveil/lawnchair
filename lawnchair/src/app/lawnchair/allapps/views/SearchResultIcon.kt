@@ -12,6 +12,7 @@ import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import app.lawnchair.launcher
 import app.lawnchair.search.adapter.SearchTargetCompat
+import app.lawnchair.search.algorithms.engine.provider.apps.LearnedTypos
 import app.lawnchair.util.runOnMainThread
 import com.android.launcher3.BubbleTextView
 import com.android.launcher3.LauncherAppState
@@ -22,6 +23,7 @@ import com.android.launcher3.icons.BitmapInfo
 import com.android.launcher3.icons.IconProvider
 import com.android.launcher3.icons.LauncherIcons
 import com.android.launcher3.icons.cache.CacheLookupFlag.Companion.DEFAULT_LOOKUP_FLAG
+import com.android.launcher3.model.data.AppInfo
 import com.android.launcher3.model.data.ItemInfoWithIcon
 import com.android.launcher3.model.data.PackageItemInfo
 import com.android.launcher3.model.data.SearchActionItemInfo
@@ -93,7 +95,7 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
     override val titleText: CharSequence? get() = text
 
     override fun launch(): Boolean {
-        ItemClickHandler.INSTANCE.onClick(this)
+        onClick(this)
         return true
     }
 
@@ -234,6 +236,7 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
     }
 
     override fun onClick(v: View) {
+        (v.tag as? AppInfo)?.let { LearnedTypos.onAppLaunched(context, it) }
         ItemClickHandler.INSTANCE.onClick(v)
     }
 

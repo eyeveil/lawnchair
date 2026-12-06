@@ -25,6 +25,7 @@ import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.search.LawnchairRecentSuggestionProvider
+import app.lawnchair.search.algorithms.engine.provider.apps.LearnedTypos
 import app.lawnchair.ui.preferences.components.PermissionDialog
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.MainSwitchPreference
@@ -189,6 +190,16 @@ fun GenericSearchProviderPreference(
                         adapter = prefs2.enableFuzzySearch.getAdapter(),
                         label = stringResource(id = R.string.fuzzy_search_title),
                         description = stringResource(id = R.string.fuzzy_search_desc),
+                    )
+                    SwitchPreference(
+                        adapter = prefs2.enableTypoTolerance.getAdapter(),
+                        label = stringResource(id = R.string.typo_tolerance_title),
+                        description = stringResource(id = R.string.typo_tolerance_desc),
+                    )
+                    val context = LocalContext.current
+                    ClickablePreference(
+                        label = stringResource(id = R.string.clear_learned_typos),
+                        onClick = { LearnedTypos.clear(context) },
                     )
                 }
 
