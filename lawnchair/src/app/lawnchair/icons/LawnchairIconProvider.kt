@@ -27,6 +27,8 @@ import android.util.Log
 import androidx.core.content.getSystemService
 import androidx.core.graphics.drawable.toDrawable
 import app.lawnchair.data.iconoverride.IconOverrideRepository
+import app.lawnchair.icons.customimage.CustomIconImageStore
+import app.lawnchair.icons.customimage.CustomIconImages
 import app.lawnchair.icons.iconpack.IconPack
 import app.lawnchair.icons.iconpack.IconPackProvider
 import app.lawnchair.icons.picker.IconEntry
@@ -151,6 +153,13 @@ class LawnchairIconProvider @Inject constructor(
         var iconEntry: IconEntry? = null
         if (componentName != null) {
             iconEntry = resolveIconEntry(componentName, user)
+        }
+
+        if (iconEntry != null && CustomIconImages.isCustomImage(iconEntry.packPackageName)) {
+            // The user's own image: never theme it, and fall back to the app icon if the
+            // file is gone.
+            CustomIconImageStore.load(context, iconEntry.name)?.let { return it }
+            return super.getIcon(info, appInfo, iconDpi)
         }
 
         var iconPackEntry = iconEntry
