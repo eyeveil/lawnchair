@@ -53,6 +53,51 @@ class CustomIconImagesTest {
     }
 
     @Test
+    fun sampleSizeCapsDecodedPixelsForPanoramas() {
+        // Short edge alone would keep sample 1: 36 MP, about 144 MB as ARGB.
+        val sample = CustomIconImages.sampleSize(40000, 900)
+        assertEquals(4, sample)
+        assertTrue(CustomIconImages.decodedPixels(40000, 900, sample) <= CustomIconImages.MAX_DECODE_PIXELS)
+    }
+
+    @Test
+    fun sampleSizeNeverExceedsPixelCap() {
+        for ((w, h) in listOf(40000 to 900, 100000 to 1, 1 to 100000, 20001 to 20001, 4032 to 3024)) {
+            val sample = CustomIconImages.sampleSize(w, h)
+            assertTrue("$w x $h at $sample", CustomIconImages.decodedPixels(w, h, sample) <= CustomIconImages.MAX_DECODE_PIXELS)
+        }
+    }
+
+    @Test
+    fun decodedPixelsRoundsEdgesUp() {
+        assertEquals(3L * 2L, CustomIconImages.decodedPixels(5, 3, 2))
+    }
+
+    @Test
+    fun croppedDecodeOfPanoramaDecodesOnlyCenterSquare() {
+        val plan = CustomIconImages.croppedDecode(40000, 900)
+        assertEquals(1, plan.sampleSize)
+        assertEquals(SquareCrop(left = 19550, top = 0, size = 900), plan.crop)
+    }
+
+    @Test
+    fun croppedDecodeOfLargePhotoSamplesThenCropsInSampledCoordinates() {
+        val plan = CustomIconImages.croppedDecode(4032, 3024)
+        assertEquals(4, plan.sampleSize)
+        assertEquals(SquareCrop(left = 126, top = 0, size = 756), plan.crop)
+        val sampledWidth = 4032 / plan.sampleSize
+        assertTrue(plan.crop.left + plan.crop.size <= sampledWidth)
+    }
+
+    @Test
+    fun croppedDecodeOfHugeSquareRespectsPixelCap() {
+        val plan = CustomIconImages.croppedDecode(30000, 30000)
+        val edge = plan.crop.size.toLong()
+        assertTrue(edge * edge <= CustomIconImages.MAX_DECODE_PIXELS)
+        assertTrue(edge >= CustomIconImages.MAX_OUTPUT_SIZE)
+    }
+
+    @Test
     fun fileNameIsStablePerTargetAndDistinctAcrossTargets() {
         val a = "com.example/.Main#0"
         val b = "com.example/.Main#10"

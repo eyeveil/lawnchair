@@ -38,6 +38,8 @@ object CustomIconImageStore {
     @Throws(IOException::class)
     fun save(context: Context, uri: Uri, target: ComponentKey): IconPickerItem {
         val source = decode(context, uri)
+        // The P+ decoder already returns the centered square; this crop is then the whole
+        // bitmap. The older decoder returns the downsampled full image.
         val crop = CustomIconImages.centerCrop(source.width, source.height)
         val size = CustomIconImages.outputSize(crop.size)
         val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -104,9 +106,12 @@ object CustomIconImageStore {
             val source = ImageDecoder.createSource(resolver, uri)
             return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                decoder.setTargetSampleSize(
-                    CustomIconImages.sampleSize(info.size.width, info.size.height),
-                )
+                // Decode only the centered square, downsampled, so a long panorama never
+                // allocates its full width.
+                val plan = CustomIconImages.croppedDecode(info.size.width, info.size.height)
+                decoder.setTargetSampleSize(plan.sampleSize)
+                val crop = plan.crop
+                decoder.crop = Rect(crop.left, crop.top, crop.left + crop.size, crop.top + crop.size)
             }
         }
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

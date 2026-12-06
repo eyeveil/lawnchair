@@ -8,6 +8,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.core.graphics.drawable.toBitmap
 import app.lawnchair.LawnchairProto.BackupInfo
+import app.lawnchair.icons.customimage.CustomIconImageStore
 import app.lawnchair.util.hasFlag
 import app.lawnchair.util.scaleDownTo
 import app.lawnchair.util.scaleDownToDisplaySize
@@ -78,6 +79,9 @@ class LawnchairBackup(
             }
         }
         context.getDatabasePath(LAUNCHER_DB_FILE_NAME).parentFile?.deleteRecursively()
+        // Icon overrides live in the deleted databases and are not in backups, so the
+        // images behind custom image overrides are now orphaned.
+        withContext(Dispatchers.IO) { CustomIconImageStore.deleteAll(context) }
         readZip(handlers)
         // Written after the zip has been extracted: the backed up preferences file is one of
         // the restored entries, so writing the grid state first would let it be overwritten.
