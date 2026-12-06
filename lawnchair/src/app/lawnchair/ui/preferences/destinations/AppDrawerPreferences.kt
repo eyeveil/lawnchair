@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lawnchair.allapps.DrawerSortOrder
+import app.lawnchair.allapps.DrawerSearchBarPosition
 import app.lawnchair.preferences.PreferenceAdapter
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
@@ -64,6 +65,7 @@ import app.lawnchair.ui.preferences.navigation.AppDrawerHiddenApps
 import app.lawnchair.ui.preferences.navigation.Predictions
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.R
+import com.android.launcher3.Utilities
 
 object AppDrawerRoutes {
     const val HIDDEN_APPS = "hiddenApps"
@@ -100,6 +102,10 @@ fun AppDrawerPreferences(
             )
             DrawerSortOrderPreference(prefs2.drawerSortOrder.getAdapter())
             SearchBarPreference(SearchRoute.DRAWER_SEARCH, showLabel = false)
+            // The bottom bar follows the keyboard through WindowInsetsAnimation (Android 11+).
+            if (Utilities.ATLEAST_R && !prefs2.hideAppDrawerSearchBar.getAdapter().state.value) {
+                DrawerSearchBarPositionPreference()
+            }
             NavigationActionPreference(
                 label = stringResource(R.string.suggestion_pref_screen_title),
                 destination = Predictions,
@@ -258,6 +264,18 @@ private fun DrawerSortOrderPreference(adapter: PreferenceAdapter<DrawerSortOrder
             onDismiss = { showPermissionDialog = false },
         )
     }
+}
+
+@Composable
+private fun DrawerSearchBarPositionPreference() {
+    ListPreference(
+        adapter = preferenceManager2().drawerSearchBarPosition.getAdapter(),
+        entries = listOf(
+            ListPreferenceEntry(DrawerSearchBarPosition.TOP) { stringResource(R.string.drawer_search_bar_position_top) },
+            ListPreferenceEntry(DrawerSearchBarPosition.BOTTOM) { stringResource(R.string.drawer_search_bar_position_bottom) },
+        ),
+        label = stringResource(R.string.drawer_search_bar_position_label),
+    )
 }
 
 @Composable

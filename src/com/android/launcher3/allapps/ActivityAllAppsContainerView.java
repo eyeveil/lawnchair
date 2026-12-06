@@ -115,6 +115,7 @@ import java.util.stream.Stream;
 
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import static com.topjohnwu.superuser.internal.Utils.context;
+import app.lawnchair.allapps.DrawerSearchBarLayout;
 import app.lawnchair.allapps.LawnchairAlphabeticalAppsList;
 import app.lawnchair.font.FontManager;
 import app.lawnchair.preferences.PreferenceManager;
@@ -190,6 +191,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      * View that defines the search box. Result is rendered inside {@link #mSearchRecyclerView}.
      */
     protected View mSearchContainer;
+    // LC-Note: How far the bottom search bar sits above its resting place to clear the keyboard.
+    private int mSearchBarKeyboardLift;
     protected SearchUiManager mSearchUiManager;
     protected boolean mUsingTabs;
     protected RecyclerViewFastScroller mTouchHandler;
@@ -760,6 +763,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             scrollerLayoutParams.bottomMargin = mSearchContainer.getHeight()
                     + getResources().getDimensionPixelSize(
                             R.dimen.fastscroll_bottom_margin_floating_search);
+        } else if (isSearchBarAtBottom()) {
+            applyBottomSearchBarLayout();
         }
 
         mAllAppsStore.registerIconContainer(mAH.get(AdapterHolder.MAIN).mRecyclerView);
@@ -833,6 +838,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         if (isAppDrawerSearchBarHidden()) {
             layoutWithoutSearchContainer(rvContainer, showTabs);
             layoutWithoutSearchContainer(getSearchRecyclerView(), /* tabs= */ false);
+        } else if (isSearchBarAtBottom()) {
+            layoutBelowStatusBar(rvContainer, showTabs);
+            layoutBelowStatusBar(getSearchRecyclerView(), /* tabs= */ false);
         } else if (isSearchBarFloating()) {
             alignParentTop(rvContainer, showTabs);
             alignParentTop(getSearchRecyclerView(), /* tabs= */ false);
@@ -877,6 +885,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         removeCustomRules(mHeader);
         if (hideSearchBar) {
             layoutWithoutSearchContainer(mHeader, false /* includeTabsMargin */);
+        } else if (isSearchBarAtBottom()) {
+            layoutBelowStatusBar(mHeader, false /* includeTabsMargin */);
         } else if (isSearchBarFloating()) {
             alignParentTop(mHeader, false /* includeTabsMargin */);
         } else {
@@ -895,7 +905,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     @Override
     public void addChildrenForAccessibility(ArrayList<View> arrayList) {
         super.addChildrenForAccessibility(arrayList);
-        if (!Flags.floatingSearchBar()) {
+        if (!Flags.floatingSearchBar() && !isSearchBarAtBottom()) {
             // Searchbox container is visually at the top of the all apps UI but it's present in
             // end of the children list.
             // We need to move the searchbox to the top in a11y tree for a11y services to read the
@@ -1020,6 +1030,26 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     /**
+     * @return true if the search bar sits at the bottom of this container and rises with the
+     * keyboard
+     */
+    public boolean isSearchBarAtBottom() {
+        return mSearchUiDelegate.isSearchBarAtBottom();
+    }
+
+    /**
+     * Called by the bottom search bar when the keyboard moves it, so the lists keep their last
+     * row above it.
+     */
+    public void setSearchBarKeyboardLift(int lift) {
+        if (mSearchBarKeyboardLift == lift) {
+            return;
+        }
+        mSearchBarKeyboardLift = lift;
+        applyAdapterSideAndBottomPaddings(mActivityContext.getDeviceProfile());
+    }
+
+    /**
      * Whether the <em>floating</em> search bar should appear as a small pill when not focused.
      * <p>
      * Note: This method mirrors one in LauncherState. For subclasses that use Launcher, it likely
@@ -1135,6 +1165,55 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                     R.dimen.all_apps_header_pill_height);
         }
         layoutParams.topMargin = topMargin;
+    }
+
+    private int getBottomSearchGap() {
+        return getResources().getDimensionPixelSize(R.dimen.all_apps_bottom_search_gap);
+    }
+
+    private int getSearchBarHeight() {
+        // The layout height is fixed, so this is valid before the first layout pass.
+        return mSearchContainer.getLayoutParams().height;
+    }
+
+    /** Places a view at the top of the container when the search bar sits at the bottom. */
+    private void layoutBelowStatusBar(View v, boolean includeTabsMargin) {
+        if (!(v.getLayoutParams() instanceof RelativeLayout.LayoutParams)) {
+            return;
+        }
+
+        RelativeLayout.LayoutParams layoutParams = (LayoutParams) v.getLayoutParams();
+        layoutParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+        int topMargin = DrawerSearchBarLayout.INSTANCE.contentTopMargin(
+                mInsets.top,
+                getBottomSearchGap(),
+                mActivityContext.getDeviceProfile().shouldShowAllAppsOnSheet(),
+                getResources().getDimensionPixelSize(R.dimen.bottom_sheet_handle_area_height));
+        if (includeTabsMargin) {
+            topMargin += getResources().getDimensionPixelSize(
+                    R.dimen.all_apps_header_pill_height);
+        }
+        layoutParams.topMargin = topMargin;
+    }
+
+    /**
+     * Re-applies the inset-dependent layout of the bottom search bar mode: the content top margin
+     * and the fast scroller, which must end above the search bar.
+     */
+    private void applyBottomSearchBarLayout() {
+        View rvContainer = getAppsRecyclerViewContainer();
+        removeCustomRules(rvContainer);
+        layoutBelowStatusBar(rvContainer, mUsingTabs);
+        removeCustomRules(getSearchRecyclerView());
+        layoutBelowStatusBar(getSearchRecyclerView(), /* tabs= */ false);
+        removeCustomRules(mHeader);
+        layoutBelowStatusBar(mHeader, false /* includeTabsMargin */);
+
+        int clearance = DrawerSearchBarLayout.INSTANCE.searchBarClearance(
+                mInsets.bottom, getBottomSearchGap(), getSearchBarHeight());
+        ((MarginLayoutParams) mFastScroller.getLayoutParams()).bottomMargin = clearance;
+        ((MarginLayoutParams) mFastScrollLetterLayout.getLayoutParams()).bottomMargin = clearance;
+        requestLayout();
     }
 
     protected BaseAllAppsAdapter<T> createAdapter(AlphabeticalAppsList<T> appsList) {
@@ -1404,6 +1483,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         }
         setLayoutParams(mlp);
 
+        if (isSearchBarAtBottom()) {
+            applyBottomSearchBarLayout();
+        }
+
         if (!grid.isVerticalBarLayout() || FeatureFlags.enableResponsiveWorkspace()) {
             int topPadding = grid.allAppsPadding.top;
             if (isSearchBarFloating() && !grid.shouldShowAllAppsOnSheet()) {
@@ -1471,7 +1554,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     private void applyAdapterSideAndBottomPaddings(DeviceProfile grid) {
-        int bottomPadding = Math.max(mInsets.bottom, mNavBarScrimHeight);
+        int basePadding = Math.max(mInsets.bottom, mNavBarScrimHeight);
+        int bottomPadding = isSearchBarAtBottom()
+                ? DrawerSearchBarLayout.INSTANCE.listBottomPadding(basePadding, mInsets.bottom,
+                        getBottomSearchGap(), getSearchBarHeight(), mSearchBarKeyboardLift)
+                : basePadding;
         mAH.forEach(adapterHolder -> {
             adapterHolder.mPadding.bottom = bottomPadding;
             adapterHolder.mPadding.left = grid.allAppsPadding.left;
