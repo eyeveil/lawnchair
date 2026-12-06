@@ -106,6 +106,12 @@ public class ItemClickHandler {
         if (tag instanceof WorkspaceItemInfo) {
             onClickAppShortcut(v, (WorkspaceItemInfo) tag, launcher);
         } else if (tag instanceof FolderInfo) {
+            // Lawnchair: a tap on a cover folder opens its cover item
+            if (v instanceof FolderIcon folderIcon && folderIcon.isCoverMode()
+                    && folderIcon.getCoverItem() instanceof WorkspaceItemInfo cover) {
+                onClickAppShortcut(v, cover, launcher);
+                return;
+            }
             onClickFolderIcon(v);
         } else if (tag instanceof AppPairInfo) {
             onClickAppPairIcon(v);

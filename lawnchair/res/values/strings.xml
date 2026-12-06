@@ -996,6 +996,10 @@
     <string name="typo_tolerance_title">Typo tolerance</string>
     <string name="typo_tolerance_desc">Find apps despite mistyped keys, swapped letters, and abbreviations, and remember which app you meant</string>
     <string name="clear_learned_typos">Forget learned typos</string>
+    <string name="folder_options">Folder options</string>
+    <string name="folder_cover_mode_on">Open first app on tap</string>
+    <string name="folder_cover_mode_off">Open folder on tap</string>
+    <string name="folder_sort_alphabetically">Sort A to Z</string>
 
     <string name="show_suggested_apps_at_drawer_top">Show suggested apps at the top of the drawer</string>
 
