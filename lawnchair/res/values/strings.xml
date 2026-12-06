@@ -351,6 +351,9 @@
     <string name="icon_picker_reset_to_default">Reset to default</string>
     <string name="icon_pack_external_picker">Open external picker</string>
     <string name="pick_icon_from_label">Pick icon from</string>
+    <string name="icon_picker_choose_image">Choose image</string>
+    <string name="icon_picker_choose_image_description">Use a photo or image file as the icon</string>
+    <string name="icon_picker_image_failed">Couldn\'t use that image as an icon</string>
     <string name="icon_picker_load_failed">Couldn\'t load more icons</string>
 
     <!-- Icon shapes  -->

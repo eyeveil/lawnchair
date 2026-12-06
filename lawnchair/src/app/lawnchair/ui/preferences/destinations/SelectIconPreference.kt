@@ -3,7 +3,12 @@ package app.lawnchair.ui.preferences.destinations
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.LauncherApps
+import android.net.Uri
 import android.util.Log
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -13,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lawnchair.data.iconoverride.IconOverrideRepository
+import app.lawnchair.icons.customimage.CustomIconImageStore
 import app.lawnchair.icons.picker.IconPickerItem
 import app.lawnchair.ui.preferences.LocalNavController
 import app.lawnchair.ui.preferences.LocalPreferenceInteractor
@@ -48,7 +54,7 @@ fun SelectIconPreference(componentKey: ComponentKey) {
     val model = launcherAppState.model
 
     val repo = IconOverrideRepository.INSTANCE.get(context)
-    OnResult<IconPickerItem> { item ->
+    fun applyOverride(item: IconPickerItem) {
         scope.launch {
             repo.setOverride(componentKey, item)
             // Refresh package icons while the model is still loaded; forceReload alone can
@@ -63,13 +69,50 @@ fun SelectIconPreference(componentKey: ComponentKey) {
             }
         }
     }
+    OnResult<IconPickerItem> { item -> applyOverride(item) }
+
+    val onImagePicked: (Uri?) -> Unit = { uri ->
+        if (uri != null) {
+            scope.launch {
+                val item = withContext(Dispatchers.IO) {
+                    try {
+                        CustomIconImageStore.save(context, uri, componentKey)
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "Could not use $uri as icon for $componentKey", t)
+                        null
+                    }
+                }
+                if (item != null) {
+                    applyOverride(item)
+                } else {
+                    Toast.makeText(context, R.string.icon_picker_image_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+        onImagePicked,
+    )
+    val documentPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+        onImagePicked,
+    )
+    val chooseImage = {
+        mMSDLPlayerWrapper.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
+        if (ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(context)) {
+            photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        } else {
+            documentPicker.launch(arrayOf("image/*"))
+        }
+    }
 
     val overrideItem by repo.observeTarget(componentKey).collectAsStateWithLifecycle(initialValue = null)
     val hasOverride = overrideItem != null
 
     PreferenceLayoutLazyColumn(label = label) {
-        if (hasOverride) {
-            preferenceGroupItems(1, isFirstChild = true) {
+        preferenceGroupItems(if (hasOverride) 2 else 1, isFirstChild = true) { index ->
+            if (hasOverride && index == 0) {
                 ClickablePreference(
                     label = stringResource(id = R.string.icon_picker_reset_to_default),
                     onClick = {
@@ -88,11 +131,18 @@ fun SelectIconPreference(componentKey: ComponentKey) {
                         }
                     },
                 )
+            } else {
+                ClickablePreference(
+                    label = stringResource(id = R.string.icon_picker_choose_image),
+                    subtitle = stringResource(id = R.string.icon_picker_choose_image_description),
+                    hapticToken = null,
+                    onClick = chooseImage,
+                )
             }
         }
         preferenceGroupItems(
             items = iconPacks,
-            isFirstChild = !hasOverride,
+            isFirstChild = false,
             heading = { stringResource(id = R.string.pick_icon_from_label) },
         ) { _, iconPack ->
             AppItem(

@@ -3,6 +3,8 @@ package app.lawnchair.data.iconoverride
 import android.content.Context
 import android.os.UserHandle
 import app.lawnchair.data.AppDatabase
+import app.lawnchair.icons.customimage.CustomIconImageStore
+import app.lawnchair.icons.customimage.CustomIconImages
 import app.lawnchair.icons.picker.IconPickerItem
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.dagger.ApplicationContext
@@ -19,6 +21,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import kotlinx.coroutines.withContext
 
 @LauncherAppSingleton
 class IconOverrideRepository @Inject constructor(
@@ -53,6 +56,10 @@ class IconOverrideRepository @Inject constructor(
 
     suspend fun setOverride(target: ComponentKey, item: IconPickerItem) {
         dao.insert(IconOverride(target, item))
+        if (!CustomIconImages.isCustomImage(item.packPackageName)) {
+            // A pack icon replaced an earlier custom image; its file is no longer referenced.
+            withContext(Dispatchers.IO) { CustomIconImageStore.delete(context, target) }
+        }
         // Keep the in-memory map in sync before any icon reload. The Room Flow update is
         // async and can race with onAppIconChanged / forceReload, leaving stale icons cached.
         _overridesMap = _overridesMap + (target to item)
@@ -61,6 +68,7 @@ class IconOverrideRepository @Inject constructor(
 
     suspend fun deleteOverride(target: ComponentKey) {
         dao.delete(target)
+        withContext(Dispatchers.IO) { CustomIconImageStore.delete(context, target) }
         _overridesMap = _overridesMap - target
         updatePackageQueue.offer(target)
     }
@@ -80,12 +88,16 @@ class IconOverrideRepository @Inject constructor(
             }
             .sortedBy { it.key.componentName.className }
             .joinToString(";") { (key, item) ->
-                "${key.componentName.className}:${item.packPackageName}/${item.drawableName}/${item.type}"
+                val base = "${key.componentName.className}:${item.packPackageName}/${item.drawableName}/${item.type}"
+                // Custom image files keep one name per target; the label carries the content
+                // fingerprint so a new image for the same target invalidates the cached icon.
+                if (CustomIconImages.isCustomImage(item.packPackageName)) "$base/${item.label}" else base
             }
     }
 
     suspend fun deleteAll() {
         dao.deleteAll()
+        withContext(Dispatchers.IO) { CustomIconImageStore.deleteAll(context) }
         _overridesMap = emptyMap()
         LauncherAppState.getInstance(context).model.reloadIfActive()
     }
