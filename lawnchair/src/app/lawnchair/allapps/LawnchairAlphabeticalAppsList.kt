@@ -34,11 +34,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Suppress("SYNTHETIC_PROPERTY_WITHOUT_JAVA_ORIGIN")
-class LawnchairAlphabeticalAppsList<T>(
+class LawnchairAlphabeticalAppsList<T> @JvmOverloads constructor(
     private val context: T,
     private val appsStore: AllAppsStore<T>,
     workProfileManager: WorkProfileManager?,
     privateProfileManager: PrivateProfileManager?,
+    /** Whether this list follows the drawer sort order. Only the main apps list does. */
+    private val followsSortOrder: Boolean = false,
 ) : AlphabeticalAppsList<T>(context, appsStore, workProfileManager, privateProfileManager),
     OnIDPChangeListener,
     DefaultLifecycleObserver
@@ -72,15 +74,17 @@ class LawnchairAlphabeticalAppsList<T>(
         } catch (t: Throwable) {
             Log.w(TAG, "Failed to initialize hidden apps", t)
         }
-        prefs2.drawerSortOrder.onEach(launchIn = context.lifecycleScope) {
-            sortOrder = it
-            refreshUsageScores()
+        if (followsSortOrder) {
+            prefs2.drawerSortOrder.onEach(launchIn = context.lifecycleScope) {
+                sortOrder = it
+                refreshUsageScores()
+            }
         }
         observeFolders()
     }
 
     override fun onResume(owner: LifecycleOwner) {
-        refreshUsageScores()
+        if (followsSortOrder) refreshUsageScores()
     }
 
     /** Reloads usage scores off the main thread and re-sorts the drawer when they change. */
