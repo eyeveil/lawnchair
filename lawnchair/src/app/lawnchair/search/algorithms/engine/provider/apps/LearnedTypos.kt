@@ -22,12 +22,12 @@ object LearnedTypos {
 
     fun lookup(context: Context, normalizedQuery: String): List<String> = if (isEnabled(context)) learner(context).lookup(normalizedQuery) else emptyList()
 
-    fun onQueryChanged(context: Context, query: String) {
-        if (isEnabled(context)) learner(context).onQueryChanged(AppSearchProvider.normalizeQuery(query))
+    fun onSearched(context: Context, normalizedQuery: String, hadPlainMatches: Boolean) {
+        if (isEnabled(context)) learner(context).onSearched(normalizedQuery, hadPlainMatches)
     }
 
-    fun endSession(context: Context) {
-        learner(context).endSession()
+    fun endSession() {
+        learner?.endSession()
     }
 
     fun onAppLaunched(context: Context, app: AppInfo) {

@@ -30,8 +30,9 @@ object AppSearchProvider {
         val enableTypoTolerance = prefs.enableTypoTolerance.firstCached()
 
         val queryNormalized = normalizeQuery(query)
+        // Hidden apps compare their raw lowercase title against the query, so keep its accents.
         val visibleApps = apps.asSequence()
-            .filterHiddenApps(queryNormalized, hiddenApps, hiddenAppsInSearch)
+            .filterHiddenApps(query.lowercase(Locale.getDefault()), hiddenApps, hiddenAppsInSearch)
             .toList()
 
         val matches = if (enableFuzzySearch) {
@@ -40,12 +41,20 @@ object AppSearchProvider {
             normalSearch(visibleApps, queryNormalized)
         }
         if (!enableTypoTolerance) return matches.take(maxAppResults)
+        LearnedTypos.onSearched(context, queryNormalized, matches.isNotEmpty())
 
+        // Apps whose name starts with the query stay ahead of learned apps, so a learned typo
+        // never takes the Enter key from an app the user spelled.
         val learned = LearnedTypos.lookup(context, queryNormalized).mapNotNull { key ->
             visibleApps.find { it.toComponentKey().toString() == key }
         }
-        val typos = if (matches.size < maxAppResults) typoSearch(visibleApps, queryNormalized) else emptyList()
-        return (learned + matches + typos).distinct().take(maxAppResults)
+        val (prefixMatches, otherMatches) = matches.partition {
+            normalizeQuery(it.title.toString()).startsWith(queryNormalized.trim())
+        }
+        // Typo matches only fill in when plain matching found nothing, so they never crowd a
+        // short query that already matches.
+        val typos = if (matches.isEmpty()) typoSearch(visibleApps, queryNormalized) else emptyList()
+        return (prefixMatches + learned + otherMatches + typos).distinct().take(maxAppResults)
     }
 
     /** Lowercases [query] and strips its diacritics, the form every app search compares. */

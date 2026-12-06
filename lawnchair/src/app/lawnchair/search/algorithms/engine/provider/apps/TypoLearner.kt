@@ -7,14 +7,15 @@ import kotlinx.serialization.json.Json
 /**
  * Remembers which app the user meant by a query that doesn't spell its name.
  *
- * A search session holds every query typed since the search opened. When the user launches an
- * app from the results, the learner registers two kinds of query for that app:
+ * A search session holds every query searched since the search opened, and whether plain
+ * matching found any app for it. When the user launches an app from the results, the learner
+ * registers two kinds of query for that app:
  *
- * - the final query, when the app doesn't plainly match it (it showed up as a typo, an
- *   abbreviation, or an earlier registration)
- * - each abandoned query that looks like a misspelling of the app's name. A query is abandoned
- *   when the user deleted characters from it instead of extending it, as in typing "nflx",
- *   clearing it, and typing "netflix".
+ * - the final query, when the app showed up for it only as a typo, an abbreviation, or an
+ *   earlier registration
+ * - each abandoned query that found nothing by plain matching and looks like a misspelling of
+ *   the app's name. A query is abandoned when the user deleted characters from it instead of
+ *   extending it, as in typing "nflx", clearing it, and typing "netflix".
  *
  * [lookup] returns the apps registered for a query, most launched first. The learner keeps the
  * [capacity] most recently used queries.
@@ -22,12 +23,17 @@ import kotlinx.serialization.json.Json
 class TypoLearner(private val capacity: Int = DEFAULT_CAPACITY) {
     // Query to (app key to launch count), least recently used first.
     private val entries = LinkedHashMap<String, MutableMap<String, Int>>(16, 0.75f, true)
-    private val session = mutableListOf<String>()
+    private val session = mutableListOf<SessionQuery>()
 
+    private data class SessionQuery(val query: String, val hadPlainMatches: Boolean)
+
+    /** Adds a search to the session. [hadPlainMatches] is true when plain matching found an app. */
     @Synchronized
-    fun onQueryChanged(query: String) {
+    fun onSearched(query: String, hadPlainMatches: Boolean) {
         val normalized = normalize(query)
-        if (normalized.isNotEmpty() && session.lastOrNull() != normalized) session.add(normalized)
+        if (normalized.isEmpty()) return
+        if (session.lastOrNull()?.query == normalized) session.removeAt(session.lastIndex)
+        session.add(SessionQuery(normalized, hadPlainMatches))
     }
 
     @Synchronized
@@ -48,9 +54,12 @@ class TypoLearner(private val capacity: Int = DEFAULT_CAPACITY) {
      */
     @Synchronized
     fun onAppLaunched(appKey: String, appName: String): List<String> {
-        val finalQuery = session.lastOrNull() ?: return emptyList()
+        val finalQuery = session.lastOrNull()?.query ?: return emptyList()
         val registered = buildList {
-            if (!isPlainMatch(appName, finalQuery)) add(finalQuery)
+            val learnedBefore = appKey in entries[finalQuery].orEmpty()
+            if (!isPlainMatch(appName, finalQuery) && (learnedBefore || TypoMatcher.score(appName, finalQuery) != null)) {
+                add(finalQuery)
+            }
             abandonedQueries(finalQuery)
                 .filterTo(this) { !isPlainMatch(appName, it) && TypoMatcher.score(appName, it) != null }
         }
@@ -75,15 +84,17 @@ class TypoLearner(private val capacity: Int = DEFAULT_CAPACITY) {
         trim()
     }
 
-    // The longest queries the user typed and then deleted from: no other query in the session
-    // extends them, and the final query doesn't start with them. Typing "nflx" and deleting it
-    // leaves "nflx", not "nfl" or "nf".
+    // The longest failed queries the user typed and then deleted from: plain matching found
+    // nothing for them, no other query in the session extends them, and the final query doesn't
+    // start with them. Typing "nflx" and deleting it leaves "nflx", not "nfl" or "nf".
     private fun abandonedQueries(finalQuery: String): List<String> = session
-        .filter { query ->
-            query.length >= MIN_LEARNED_LENGTH &&
+        .filter { (query, hadPlainMatches) ->
+            !hadPlainMatches &&
+                query.length >= MIN_LEARNED_LENGTH &&
                 !finalQuery.startsWith(query) &&
-                session.none { it.length > query.length && it.startsWith(query) }
+                session.none { it.query.length > query.length && it.query.startsWith(query) }
         }
+        .map { it.query }
         .distinct()
 
     private fun record(query: String, appKey: String) {

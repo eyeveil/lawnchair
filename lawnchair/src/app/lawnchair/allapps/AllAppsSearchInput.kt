@@ -320,7 +320,6 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             },
             afterTextChanged = {
                 updateHint()
-                LearnedTypos.onQueryChanged(context, it?.toString().orEmpty())
                 if (input.text.isNullOrEmpty() && input.hasFocus() && !input.isResetting) {
                     searchAlgorithm?.doZeroStateSearch(this)
                 }
@@ -469,7 +468,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     }
 
     override fun resetSearch() {
-        LearnedTypos.endSession(context)
+        LearnedTypos.endSession()
         searchBarController.reset()
     }
 

@@ -54,6 +54,12 @@ class TypoMatcherTest {
     }
 
     @Test
+    fun threeLetterQueriesAllowOnlyOneSlip() {
+        assertEquals(0.5f, TypoMatcher.typoCost("tidal", "t8d"))
+        assertNull(TypoMatcher.typoCost("tiktok", "tid"))
+    }
+
+    @Test
     fun unrelatedNamesDoNotMatch() {
         assertNull(TypoMatcher.typoCost("chrome", "t8dal"))
         assertNull(TypoMatcher.typoCost("tidal", "spotify"))

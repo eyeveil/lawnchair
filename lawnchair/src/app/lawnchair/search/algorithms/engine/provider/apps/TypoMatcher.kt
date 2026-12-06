@@ -48,9 +48,13 @@ object TypoMatcher {
         return hypot(a.first - b.first, a.second - b.second) <= NEIGHBOUR_DISTANCE
     }
 
-    /** The total cost a query of [length] characters may have. Queries under 3 characters get none. */
+    /**
+     * The total cost a query of [length] characters may have. Queries under 3 characters get none,
+     * and 3-character queries allow only one slip.
+     */
     fun budget(length: Int): Float = when {
         length < 3 -> 0f
+        length < 4 -> SLIP_COST
         length < 5 -> 1f
         length < 8 -> 1.5f
         else -> 2f
@@ -114,7 +118,8 @@ object TypoMatcher {
      */
     fun score(name: String, query: String): Float? {
         typoCost(name, query)?.let { return it }
-        return if (isAbbreviation(name, query)) budget(query.length) + SLIP_COST else null
+        val compactLength = query.count { !it.isWhitespace() }
+        return if (isAbbreviation(name, query)) budget(compactLength) + SLIP_COST else null
     }
 
     // The name without spaces, then the same starting at each later word: "google maps" gives
