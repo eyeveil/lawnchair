@@ -1167,11 +1167,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         layoutParams.topMargin = topMargin;
     }
 
-    private int getBottomSearchGap() {
+    /** Gap between the bottom search bar and the navigation bar or keyboard below it. */
+    public int getBottomSearchGap() {
         return getResources().getDimensionPixelSize(R.dimen.all_apps_bottom_search_gap);
     }
 
-    private int getSearchBarHeight() {
+    /** Height of the search bar container. */
+    public int getSearchBarHeight() {
         // The layout height is fixed, so this is valid before the first layout pass.
         return mSearchContainer.getLayoutParams().height;
     }

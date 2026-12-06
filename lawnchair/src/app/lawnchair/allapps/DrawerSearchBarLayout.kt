@@ -41,6 +41,13 @@ object DrawerSearchBarLayout {
     ): Int = max(basePadding, searchBarClearance(navBarInset, gap, searchBarHeight) + keyboardLift)
 
     /**
+     * Bottom margin of the work profile button. The button's translation already lifts it by the
+     * larger of the navigation bar and keyboard insets, as [keyboardLift] does for the bar, so the
+     * margin only adds the bar and its gap.
+     */
+    fun workButtonBottomMargin(baseMargin: Int, gap: Int, searchBarHeight: Int): Int = baseMargin + gap + searchBarHeight
+
+    /**
      * Top margin of the header and app lists when no search bar sits above them. A bottom sheet
      * already pads the container below the status bar, so it only clears the drag handle.
      */
