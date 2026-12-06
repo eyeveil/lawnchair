@@ -1258,6 +1258,11 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     // Lawnchair: Icon swipe gesture feature
     public boolean isTouchOnIconWithSwipeGesture(float x, float y, boolean vertical) {
         boolean hasConfiguredIconSwipeGesture = false;
+        // Lawnchair: a cover folder opens on swipe up, so keep vertical swipes on it
+        if (vertical && findFolderIconAtPosition(x, y) instanceof FolderIcon folderIcon
+                && folderIcon.isCoverMode()) {
+            return true;
+        }
         BubbleTextView touchedIcon = findIconAtPosition(x, y);
         if (touchedIcon != null) {
             if (vertical) {
@@ -1267,6 +1272,29 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             }
         }
         return hasConfiguredIconSwipeGesture;
+    }
+
+    // Lawnchair: folder cover mode
+    @Nullable
+    private FolderIcon findFolderIconAtPosition(float x, float y) {
+        for (int i = getChildCount() - 1; i >= 0; i--) {
+            if (!(getChildAt(i) instanceof CellLayout cellLayout)) continue;
+            float localX = x - cellLayout.getLeft();
+            float localY = y - cellLayout.getTop();
+            if (!Utilities.pointInView(cellLayout, localX, localY, 0)) continue;
+            ShortcutAndWidgetContainer container = cellLayout.getShortcutsAndWidgets();
+            float containerX = localX - container.getLeft();
+            float containerY = localY - container.getTop();
+            for (int j = container.getChildCount() - 1; j >= 0; j--) {
+                View child = container.getChildAt(j);
+                if (child instanceof FolderIcon folderIcon && child.getVisibility() == VISIBLE
+                        && Utilities.pointInView(child, containerX - child.getLeft(),
+                                containerY - child.getTop(), 0)) {
+                    return folderIcon;
+                }
+            }
+        }
+        return null;
     }
 
     // Lawnchair: Icon swipe gesture feature

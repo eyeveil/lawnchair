@@ -314,6 +314,8 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun handleHomeTap() {
+        // The same home press already closes the -1 overlay, so it shouldn't open anything too.
+        if (workspace.isOverlayShown) return
         gestureController.onHomePressed()
     }
 

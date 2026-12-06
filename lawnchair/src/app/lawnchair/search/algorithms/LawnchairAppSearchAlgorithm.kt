@@ -2,17 +2,16 @@ package app.lawnchair.search.algorithms
 
 import android.content.Context
 import android.os.Handler
-import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.search.adapter.SPACE
 import app.lawnchair.search.adapter.SearchTargetCompat
 import app.lawnchair.search.adapter.SearchTargetFactory
+import app.lawnchair.search.algorithms.engine.provider.apps.AppSearchProvider
 import app.lawnchair.util.isDefaultLauncher
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.allapps.BaseAllAppsAdapter
 import com.android.launcher3.model.data.AppInfo
 import com.android.launcher3.search.SearchCallback
 import com.android.launcher3.util.Executors
-import com.patrykmichalik.opto.core.onEach
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,33 +25,10 @@ class LawnchairAppSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm(c
     // todo maybe use D.I.?
     private val searchTargetFactory = SearchTargetFactory(context)
 
-    private var hiddenApps: Set<String> = setOf()
-
-    private var hiddenAppsInSearch = ""
-    private var enableFuzzySearch = false
-    private var maxResultsCount = 5
-
-    private val prefs2 = PreferenceManager2.getInstance(context)
-
     val coroutineScope = CoroutineScope(context = Dispatchers.IO)
 
     private var modelRetryJob: Job? = null
     private var currentJob: Job? = null
-
-    init {
-        prefs2.enableFuzzySearch.onEach(launchIn = coroutineScope) {
-            enableFuzzySearch = it
-        }
-        prefs2.hiddenApps.onEach(launchIn = coroutineScope) {
-            hiddenApps = it
-        }
-        prefs2.hiddenAppsInSearch.onEach(launchIn = coroutineScope) {
-            hiddenAppsInSearch = it
-        }
-        prefs2.maxAppSearchResultCount.onEach(launchIn = coroutineScope) {
-            maxResultsCount = it
-        }
-    }
 
     override fun doSearch(query: String, callback: SearchCallback<BaseAllAppsAdapter.AdapterItem>) {
         modelRetryJob?.cancel()
@@ -79,11 +55,7 @@ class LawnchairAppSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm(c
         apps: MutableList<AppInfo>,
         query: String,
     ): ArrayList<BaseAllAppsAdapter.AdapterItem> {
-        val appResults = if (enableFuzzySearch) {
-            SearchUtils.fuzzySearch(apps, query, maxResultsCount, hiddenApps, hiddenAppsInSearch)
-        } else {
-            SearchUtils.normalSearch(apps, query, maxResultsCount, hiddenApps, hiddenAppsInSearch)
-        }
+        val appResults = AppSearchProvider.searchApps(context, query, apps)
 
         val searchTargets = mutableListOf<SearchTargetCompat>()
 

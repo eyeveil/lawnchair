@@ -28,6 +28,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.lawnchair.allapps.DrawerSortOrder
+import app.lawnchair.allapps.DrawerSearchBarPosition
 import app.lawnchair.animation.FolderAnimationSpeed
 import app.lawnchair.data.Converters
 import app.lawnchair.font.FontCache
@@ -384,6 +386,13 @@ class PreferenceManager2 @Inject constructor(
         onSet = { reloadHelper.reloadGrid() },
     )
 
+    val drawerSortOrder = preference(
+        key = stringPreferencesKey(name = "drawer_sort_order"),
+        defaultValue = DrawerSortOrder.Alphabetical,
+        parse = { DrawerSortOrder.fromString(it) },
+        save = { it.key },
+    )
+
     val showScrollbar = preference(
         key = booleanPreferencesKey(name = "all_apps_show_scrollbar"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_show_scrollbar),
@@ -459,6 +468,14 @@ class PreferenceManager2 @Inject constructor(
     val hideAppDrawerSearchBar = preference(
         key = booleanPreferencesKey(name = "hide_app_drawer_search_bar"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_hide_app_drawer_search_bar),
+        onSet = { reloadHelper.recreate() },
+    )
+
+    val drawerSearchBarPosition = preference(
+        key = stringPreferencesKey(name = "drawer_search_bar_position"),
+        defaultValue = DrawerSearchBarPosition.TOP,
+        parse = { DrawerSearchBarPosition.fromString(it) },
+        save = { it.key },
         onSet = { reloadHelper.recreate() },
     )
 
@@ -620,6 +637,11 @@ class PreferenceManager2 @Inject constructor(
     val enableFuzzySearch = preference(
         key = booleanPreferencesKey(name = "enable_fuzzy_search"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_enable_fuzzy_search),
+    )
+
+    val enableTypoTolerance = preference(
+        key = booleanPreferencesKey(name = "enable_typo_tolerance"),
+        defaultValue = true,
     )
 
     val closingAppOverlay = preference(
@@ -879,7 +901,7 @@ class PreferenceManager2 @Inject constructor(
 
     val homePressGestureHandler = serializablePreference<GestureHandlerConfig>(
         key = stringPreferencesKey("home_press_gesture_handler"),
-        defaultValue = GestureHandlerConfig.NoOp,
+        defaultValue = GestureHandlerConfig.OpenAppSearch,
     )
 
     val backPressGestureHandler = serializablePreference<GestureHandlerConfig>(

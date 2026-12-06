@@ -17,8 +17,11 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.ViewTreeObserver.OnGlobalFocusChangeListener
+import android.view.WindowInsets
+import android.view.WindowInsetsAnimation
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
+import android.widget.RelativeLayout
 import android.widget.TextView
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.runtime.DisposableEffect
@@ -53,6 +56,7 @@ import app.lawnchair.qsb.providers.PixelSearch
 import app.lawnchair.qsb.rememberAllAppsQsbState
 import app.lawnchair.search.LawnchairRecentSuggestionProvider
 import app.lawnchair.search.algorithms.LawnchairSearchAlgorithm
+import app.lawnchair.search.algorithms.engine.provider.apps.LearnedTypos
 import app.lawnchair.theme.color.tokens.ColorTokens
 import app.lawnchair.ui.theme.LawnchairTheme
 import app.lawnchair.util.ProvideLifecycleState
@@ -124,6 +128,13 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     private var paddingAnimator: ValueAnimator? = null
     private var hideSearchBar = false
 
+    // LC-Note: Bottom search bar mode. The bar rests above the navigation bar and follows the
+    // keyboard through the window insets animation.
+    private var searchBarAtBottom by mutableStateOf(false)
+    private var navBarInset = 0
+    private var imeAnimating = false
+    private val bottomSearchGap = resources.getDimensionPixelSize(R.dimen.all_apps_bottom_search_gap)
+
     override fun onFinishInflate() {
         super.onFinishInflate()
 
@@ -190,8 +201,9 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     ColorTokens.SearchboxHighlight.resolveColor(context)
                 }
 
+                // At the bottom, results scroll under the bar, so it keeps its background.
                 val backgroundAlpha by animateIntAsState(
-                    if (isFocused || !queryEmpty) 0 else 100,
+                    if ((isFocused || !queryEmpty) && !searchBarAtBottom) 0 else 100,
                 )
 
                 // Ignore other theme attributes to preserve existing behavior
@@ -464,9 +476,57 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             this,
         )
         input.initialize(appsView)
+
+        searchBarAtBottom = appsView.isSearchBarAtBottom
+        if (searchBarAtBottom && Utilities.ATLEAST_R) {
+            setWindowInsetsAnimationCallback(KeyboardLiftCallback())
+        }
+    }
+
+    /** Moves the bottom search bar with the keyboard on every frame of the IME animation. */
+    private inner class KeyboardLiftCallback : WindowInsetsAnimation.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+        override fun onPrepare(animation: WindowInsetsAnimation) {
+            if (animation.typeMask and WindowInsets.Type.ime() != 0) {
+                imeAnimating = true
+            }
+        }
+
+        override fun onProgress(insets: WindowInsets, runningAnimations: List<WindowInsetsAnimation>): WindowInsets {
+            if (imeAnimating) {
+                translationY = -keyboardLift(insets).toFloat()
+            }
+            return insets
+        }
+
+        override fun onEnd(animation: WindowInsetsAnimation) {
+            if (animation.typeMask and WindowInsets.Type.ime() != 0) {
+                imeAnimating = false
+                rootWindowInsets?.let { applyKeyboardLift(it) }
+            }
+        }
+    }
+
+    private fun keyboardLift(insets: WindowInsets): Int {
+        if (!Utilities.ATLEAST_R) return 0
+        return DrawerSearchBarLayout.keyboardLift(insets.getInsets(WindowInsets.Type.ime()).bottom, navBarInset)
+    }
+
+    private fun applyKeyboardLift(insets: WindowInsets) {
+        val lift = keyboardLift(insets)
+        translationY = -lift.toFloat()
+        appsView.setSearchBarKeyboardLift(lift)
+    }
+
+    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        // During an IME animation these are the end insets; the callback moves the bar instead.
+        if (searchBarAtBottom && !imeAnimating) {
+            applyKeyboardLift(insets)
+        }
+        return super.onApplyWindowInsets(insets)
     }
 
     override fun resetSearch() {
+        LearnedTypos.endSession()
         searchBarController.reset()
     }
 
@@ -528,6 +588,16 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     }
 
     override fun setInsets(insets: Rect) {
+        if (searchBarAtBottom) {
+            navBarInset = insets.bottom
+            (layoutParams as RelativeLayout.LayoutParams).apply {
+                addRule(RelativeLayout.ALIGN_PARENT_BOTTOM)
+                topMargin = 0
+                bottomMargin = DrawerSearchBarLayout.searchBarBottomMargin(insets.bottom, bottomSearchGap)
+            }
+            requestLayout()
+            return
+        }
         (layoutParams as MarginLayoutParams).apply {
             topMargin = when {
                 hideSearchBar -> 0

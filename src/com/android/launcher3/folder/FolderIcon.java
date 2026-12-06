@@ -49,6 +49,8 @@ import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import android.view.GestureDetector;
+import app.lawnchair.folder.FolderOrder;
 
 import com.android.app.animation.Interpolators;
 import com.android.launcher3.Alarm;
@@ -80,6 +82,8 @@ import com.android.launcher3.model.data.AppPairInfo;
 import com.android.launcher3.model.data.FolderInfo;
 import com.android.launcher3.model.data.FolderInfo.LabelState;
 import com.android.launcher3.model.data.ItemInfo;
+import com.android.launcher3.model.data.ItemInfoWithIcon;
+import com.android.launcher3.icons.FastBitmapDrawable;
 import com.android.launcher3.model.data.WorkspaceItemFactory;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.util.MultiTranslateDelegate;
@@ -125,6 +129,13 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     private List<ItemInfo> mCurrentPreviewItems = new ArrayList<>();
 
     boolean mAnimating = false;
+
+    // Lawnchair: folder cover mode
+    private GestureDetector mCoverSwipeDetector;
+    private boolean mCoverSwipeHandled;
+    @Nullable private FastBitmapDrawable mCoverDrawable;
+    @Nullable private ItemInfoWithIcon mCoverDrawableItem;
+    @Nullable private Object mCoverDrawableBitmap;
 
     private Alarm mOpenAlarm = new Alarm(Looper.getMainLooper());
 
@@ -599,6 +610,11 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
         if (!mBackgroundIsVisible) return;
 
+        if (!mAnimating && drawCover(canvas)) {
+            drawDot(canvas);
+            return;
+        }
+
         mPreviewItemManager.recomputePreviewDrawingParams();
 
         if (!mBackground.drawingDelegated()) {
@@ -614,6 +630,75 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         }
 
         drawDot(canvas);
+    }
+
+    /**
+     * Lawnchair: true when the folder is in cover mode and has an item to open on tap.
+     */
+    public boolean isCoverMode() {
+        return mInfo != null && mInfo.hasOption(FolderInfo.FLAG_COVER_MODE) && getCoverItem() != null;
+    }
+
+    /**
+     * Lawnchair: the item a tap on a cover folder opens, or null for an empty folder.
+     */
+    @Nullable
+    public ItemInfo getCoverItem() {
+        return FolderOrder.INSTANCE.coverItem(mInfo.getContents(), item -> item.rank);
+    }
+
+    // Lawnchair: draws the cover item's icon in place of the folder preview. Returns false when
+    // the folder isn't in cover mode or its cover has no icon, so the preview draws instead.
+    private boolean drawCover(Canvas canvas) {
+        if (!isCoverMode() || !(getCoverItem() instanceof ItemInfoWithIcon cover)) return false;
+        if (mCoverDrawable == null || mCoverDrawableItem != cover
+                || mCoverDrawableBitmap != cover.bitmap) {
+            mCoverDrawable = cover.newIcon(getContext());
+            mCoverDrawableItem = cover;
+            mCoverDrawableBitmap = cover.bitmap;
+        }
+        int iconSize = mActivity.getDeviceProfile().iconSizePx;
+        int left = (getWidth() - iconSize) / 2;
+        int top = getPaddingTop();
+        mCoverDrawable.setBounds(left, top, left + iconSize, top + iconSize);
+        mCoverDrawable.draw(canvas);
+        return true;
+    }
+
+    // Lawnchair: opens a cover folder on an upward fling, since a tap opens its cover item.
+    private boolean handleCoverSwipe(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            mCoverSwipeHandled = false;
+        }
+        if (!isCoverMode() || mFolder == null) return false;
+        if (mCoverSwipeDetector == null) {
+            mCoverSwipeDetector = new GestureDetector(getContext(),
+                    new GestureDetector.SimpleOnGestureListener() {
+                        @Override
+                        public boolean onFling(@Nullable MotionEvent down, MotionEvent up,
+                                float velocityX, float velocityY) {
+                            if (down == null) return false;
+                            float dy = up.getY() - down.getY();
+                            float dx = up.getX() - down.getX();
+                            if (dy >= 0 || Math.abs(dy) < Math.abs(dx)) return false;
+                            if (!mFolder.isOpen() && !mFolder.isDestroyed()) {
+                                mFolder.animateOpen();
+                            }
+                            mCoverSwipeHandled = true;
+                            return true;
+                        }
+                    });
+        }
+        mCoverSwipeDetector.onTouchEvent(event);
+        if (mCoverSwipeHandled) {
+            cancelLongPress();
+            MotionEvent cancel = MotionEvent.obtain(event);
+            cancel.setAction(MotionEvent.ACTION_CANCEL);
+            super.onTouchEvent(cancel);
+            cancel.recycle();
+            setPressed(false);
+        }
+        return mCoverSwipeHandled;
     }
 
     public void drawDot(Canvas canvas) {
@@ -708,6 +793,8 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                 && shouldIgnoreTouchDown(event.getX(), event.getY())) {
             return false;
         }
+
+        if (handleCoverSwipe(event)) return true;
 
         // Call the superclass onTouchEvent first, because sometimes it changes the state to
         // isPressed() on an ACTION_UP

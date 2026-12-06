@@ -15,41 +15,68 @@ object AppSearchProvider {
 
     private val DIACRITICS_REMOVE_PATTERN = "\\p{M}+".toRegex()
 
-    fun search(context: Context, query: String, allApps: AllAppsList): List<SearchResult.App> {
+    fun search(context: Context, query: String, allApps: AllAppsList): List<SearchResult.App> = searchApps(context, query, allApps.data).map { SearchResult.App(data = it) }
+
+    /**
+     * The apps matching [query], best first. With typo tolerance on, apps the user picked for this
+     * query before come first, and typo matches fill the slots plain matching leaves free.
+     */
+    fun searchApps(context: Context, query: String, apps: List<AppInfo>): List<AppInfo> {
         val prefs = PreferenceManager2.getInstance(context)
         val hiddenApps = prefs.hiddenApps.firstCached()
         val hiddenAppsInSearch = prefs.hiddenAppsInSearch.firstCached()
         val maxAppResults = prefs.maxAppSearchResultCount.firstCached()
         val enableFuzzySearch = prefs.enableFuzzySearch.firstCached()
+        val enableTypoTolerance = prefs.enableTypoTolerance.firstCached()
 
-        val queryNormalized = stripDiacritics(query).lowercase(Locale.getDefault())
+        val queryNormalized = normalizeQuery(query)
+        // Hidden apps compare their raw lowercase title against the query, so keep its accents.
+        val visibleApps = apps.asSequence()
+            .filterHiddenApps(query.lowercase(Locale.getDefault()), hiddenApps, hiddenAppsInSearch)
+            .toList()
 
-        val appResults = if (enableFuzzySearch) {
-            fuzzySearch(allApps.data, queryNormalized, maxAppResults, hiddenApps, hiddenAppsInSearch)
+        val matches = if (enableFuzzySearch) {
+            fuzzySearch(visibleApps, queryNormalized)
         } else {
-            normalSearch(allApps.data, queryNormalized, maxAppResults, hiddenApps, hiddenAppsInSearch)
+            normalSearch(visibleApps, queryNormalized)
         }
+        if (!enableTypoTolerance) return matches.take(maxAppResults)
+        LearnedTypos.onSearched(context, queryNormalized, matches.isNotEmpty())
 
-        return appResults.map { SearchResult.App(data = it) }
+        // Apps whose name starts with the query stay ahead of learned apps, so a learned typo
+        // never takes the Enter key from an app the user spelled.
+        val learned = LearnedTypos.lookup(context, queryNormalized).mapNotNull { key ->
+            visibleApps.find { it.toComponentKey().toString() == key }
+        }
+        val (prefixMatches, otherMatches) = matches.partition {
+            normalizeQuery(it.title.toString()).startsWith(queryNormalized.trim())
+        }
+        // Typo matches only fill in when plain matching found nothing, so they never crowd a
+        // short query that already matches.
+        val typos = if (matches.isEmpty()) typoSearch(visibleApps, queryNormalized) else emptyList()
+        return (prefixMatches + learned + otherMatches + typos).distinct().take(maxAppResults)
     }
 
-    private fun normalSearch(apps: List<AppInfo>, query: String, maxResultsCount: Int, hiddenApps: Set<String>, hiddenAppsInSearch: String): List<AppInfo> {
+    /** Lowercases [query] and strips its diacritics, the form every app search compares. */
+    fun normalizeQuery(query: String): String = stripDiacritics(query).lowercase(Locale.getDefault())
+
+    private fun normalSearch(apps: List<AppInfo>, query: String): List<AppInfo> {
         // Do an intersection of the words in the query and each title, and filter out all the
         // apps that don't match all of the words in the query.
         val matcher = StringMatcherUtility.StringMatcher.getInstance()
-        return apps.asSequence()
-            .filter { StringMatcherUtility.matches(query, stripDiacritics(it.title.toString()), matcher) }
-            .filterHiddenApps(query, hiddenApps, hiddenAppsInSearch)
-            .take(maxResultsCount)
-            .toList()
+        return apps.filter { StringMatcherUtility.matches(query, stripDiacritics(it.title.toString()), matcher) }
     }
 
-    private fun fuzzySearch(apps: List<AppInfo>, query: String, maxResultsCount: Int, hiddenApps: Set<String>, hiddenAppsInSearch: String): List<AppInfo> {
-        val filteredApps = apps.asSequence()
-            .filterHiddenApps(query, hiddenApps, hiddenAppsInSearch)
-            .toList()
+    private fun typoSearch(apps: List<AppInfo>, query: String): List<AppInfo> = apps
+        .mapNotNull { app ->
+            val name = normalizeQuery(app.title.toString())
+            TypoMatcher.score(name, query)?.let { Triple(app, it, name.length) }
+        }
+        .sortedWith(compareBy({ it.second }, { it.third }))
+        .map { it.first }
 
-        return filteredApps
+    private fun fuzzySearch(apps: List<AppInfo>, query: String): List<AppInfo> {
+        return apps
             .mapNotNull { app ->
                 val matchResult = AppMatcher.match(stripDiacritics(app.title.toString()), query)
                 if (matchResult.type == MatchType.NO_MATCH) null else Pair(app, matchResult)
@@ -61,7 +88,6 @@ object AppSearchProvider {
                 ),
             )
             .map { it.first }
-            .take(maxResultsCount)
     }
 
     private fun stripDiacritics(input: String): String {

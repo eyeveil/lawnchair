@@ -79,6 +79,11 @@ public class AllAppsSearchUiDelegate {
         return false;
     }
 
+    /** Whether the search bar sits at the bottom of the apps surface (inset by the IME). */
+    public boolean isSearchBarAtBottom() {
+        return false;
+    }
+
     /** Creates the adapter provider for the main section. */
     public SearchAdapterProvider<?> createMainAdapterProvider() {
         return new DefaultSearchAdapterProvider(mActivityContext);

@@ -1,9 +1,11 @@
 package app.lawnchair.predictions
 
+import android.app.AppOpsManager
 import android.app.usage.UsageStats
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.pm.LauncherApps
+import android.os.Process
 import android.util.Log
 import com.android.launcher3.AppFilter
 import java.util.concurrent.TimeUnit
@@ -28,9 +30,19 @@ class UsageStatsRanker(private val context: Context) {
         launcherApps: LauncherApps,
         appFilter: AppFilter,
         resolveStoreKey: (String, LauncherApps, AppFilter) -> String?,
-    ): List<String> {
+    ): List<String> = getPackageScores().entries
+        .sortedByDescending { it.value }
+        .mapNotNull { (packageName, _) ->
+            resolveStoreKey(packageName, launcherApps, appFilter)
+        }
+
+    /**
+     * Returns the weighted usage score of every package with usage in the
+     * configured time windows. Packages without usage are absent.
+     */
+    fun getPackageScores(): Map<String, Double> {
         val usageStatsManager =
-            context.getSystemService(UsageStatsManager::class.java) ?: return emptyList()
+            context.getSystemService(UsageStatsManager::class.java) ?: return emptyMap()
         val now = System.currentTimeMillis()
         val scores = LinkedHashMap<String, Double>()
 
@@ -48,16 +60,9 @@ class UsageStatsRanker(private val context: Context) {
             }
         } catch (e: Exception) {
             Log.w(TAG, "Failed to query usage stats", e)
-            return emptyList()
+            return emptyMap()
         }
-
-        if (scores.isEmpty()) return emptyList()
-
-        return scores.entries
-            .sortedByDescending { it.value }
-            .mapNotNull { (packageName, _) ->
-                resolveStoreKey(packageName, launcherApps, appFilter)
-            }
+        return scores
     }
 
     private fun addUsageStatsToScores(
@@ -105,6 +110,15 @@ class UsageStatsRanker(private val context: Context) {
 
     companion object {
         private const val TAG = "UsageStatsRanker"
+
+        /** Whether the user granted this app usage access in system settings. */
+        fun hasUsageAccess(context: Context): Boolean =
+            context.getSystemService(AppOpsManager::class.java)?.checkOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(),
+                context.packageName,
+            ) == AppOpsManager.MODE_ALLOWED
+
         private val RECENCY_HOUR_MS = TimeUnit.HOURS.toMillis(1).toDouble()
 
         private val USAGE_WINDOWS = listOf(

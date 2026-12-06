@@ -133,12 +133,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.StringJoiner;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.patrykmichalik.opto.core.PreferenceExtensionsKt;
+import app.lawnchair.folder.FolderOptions;
+import app.lawnchair.folder.FolderOrder;
 import app.lawnchair.preferences2.PreferenceManager2;
 import app.lawnchair.theme.color.ColorOption;
 import app.lawnchair.theme.color.tokens.ColorTokens;
@@ -238,6 +241,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     private PaginationArrow mRightArrow;
 
     protected LinearLayout mFooter;
+    @Nullable private View mOptionsButton;
     private int mFooterHeight;
 
     // Cell ranks used for drag and drop
@@ -351,6 +355,11 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         mFooter = findViewById(R.id.folder_footer);
         mFooterHeight = dp.folderFooterHeightPx;
         mFolderName = findViewById(R.id.folder_name);
+        // Lawnchair: folder options (cover mode, sort)
+        mOptionsButton = findViewById(R.id.folder_options);
+        if (mOptionsButton != null) {
+            mOptionsButton.setOnClickListener(v -> FolderOptions.show(this, v));
+        }
         if (Flags.enableLauncherVisualRefresh()) {
             mFolderName.setTypeface(Typeface.create("google-sans-flex", Typeface.NORMAL));
         }
@@ -688,6 +697,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         mFromTitle = info.title;
         mFromLabelState = info.getFromLabelState();
         updateItemLocationsInDatabaseBatch(true);
+        if (mOptionsButton != null) {
+            mOptionsButton.setVisibility(isInAppDrawer() ? View.GONE : View.VISIBLE);
+        }
 
         BaseDragLayer.LayoutParams lp = (BaseDragLayer.LayoutParams) getLayoutParams();
         if (lp == null) {
@@ -1506,6 +1518,34 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
             mFolderName.post(() -> mFolderName.setVisibility(View.GONE));
             mFooter.setGravity(Gravity.END);
         }
+    }
+
+    /**
+     * Lawnchair: turns cover mode on or off and saves it with the folder.
+     */
+    public void setCoverMode(boolean enabled) {
+        mInfo.setOption(FolderInfo.FLAG_COVER_MODE, enabled, getModelWriter());
+        if (mFolderIcon != null) mFolderIcon.invalidate();
+    }
+
+    /**
+     * Lawnchair: sorts the folder's items by title and saves the new order.
+     */
+    public void sortAlphabetically() {
+        ArrayList<ItemInfo> contents = mInfo.getContents();
+        List<ItemInfo> sorted = FolderOrder.INSTANCE.sortedByTitle(
+                new ArrayList<>(contents), Locale.getDefault(), item -> item.title);
+        if (sorted.equals(contents)) return;
+        contents.clear();
+        contents.addAll(sorted);
+        updateItemLocationsInDatabaseBatch(false);
+        if (mContent.areViewsBound()) {
+            ArrayList<View> views = getIconsInReadingOrder();
+            views.sort(Comparator.comparingInt(v -> contents.indexOf((ItemInfo) v.getTag())));
+            mContent.arrangeChildren(views);
+            mItemsInvalidated = true;
+        }
+        if (mFolderIcon != null) mFolderIcon.onItemsChanged(false);
     }
 
     /**

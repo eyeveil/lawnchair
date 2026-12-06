@@ -351,6 +351,9 @@
     <string name="icon_picker_reset_to_default">Reset to default</string>
     <string name="icon_pack_external_picker">Open external picker</string>
     <string name="pick_icon_from_label">Pick icon from</string>
+    <string name="icon_picker_choose_image">Choose image</string>
+    <string name="icon_picker_choose_image_description">Use a photo or image file as the icon</string>
+    <string name="icon_picker_image_failed">Couldn\'t use that image as an icon</string>
     <string name="icon_picker_load_failed">Couldn\'t load more icons</string>
 
     <!-- Icon shapes  -->
@@ -659,7 +662,7 @@
     <string name="gesture_swipe_down">Swipe down</string>
     <string name="gesture_two_finger_swipe_down">Two-finger swipe down</string>
     <string name="gesture_two_finger_swipe_up">Two-finger swipe up</string>
-    <string name="gesture_home_tap">Home button</string>
+    <string name="gesture_home_tap">Home button or gesture on home screen</string>
     <string name="gesture_back_tap">Back button</string>
     <string name="gesture_swipe_left">Swipe left</string>
     <string name="gesture_swipe_right">Swipe right</string>
@@ -898,6 +901,12 @@
 
     <!-- App drawer settings -->
     <string name="hidden_apps_label">Hidden apps</string>
+    <string name="drawer_sort_order_label">Sort apps</string>
+    <string name="drawer_sort_order_alphabetical">Alphabetical</string>
+    <string name="drawer_sort_order_most_used">Most used</string>
+    <string name="drawer_sort_usage_access_desc">To sort apps by how often you use them, turn on usage access for <xliff:g id="name" example="Lawnchair">%1$s</xliff:g></string>
+    <string name="drawer_sort_usage_access_missing_label">Turn on usage access</string>
+    <string name="drawer_sort_usage_access_missing_desc">Without usage access, apps stay in alphabetical order</string>
 
     <string name="pref_all_apps_bulk_icon_loading_title">Load apps in bulk</string>
     <string name="pref_all_apps_bulk_icon_loading_description">Load and display icons in bulk instead of individually</string>
@@ -989,10 +998,20 @@
     <string name="pref_category_search">Search</string>
 
     <string name="show_app_search_bar">Show search bar</string>
+    <string name="drawer_search_bar_position_label">Search bar position</string>
+    <string name="drawer_search_bar_position_top">Top</string>
+    <string name="drawer_search_bar_position_bottom">Bottom</string>
     <string name="pref_search_auto_show_keyboard">Automatically show keyboard</string>
 
     <string name="fuzzy_search_title">Fuzzy search</string>
     <string name="fuzzy_search_desc">Approximate matching for app searches</string>
+    <string name="typo_tolerance_title">Typo tolerance</string>
+    <string name="typo_tolerance_desc">Find apps despite mistyped keys, swapped letters, and abbreviations, and remember which app you meant</string>
+    <string name="clear_learned_typos">Forget learned typos</string>
+    <string name="folder_options">Folder options</string>
+    <string name="folder_cover_mode_on">Open first app on tap</string>
+    <string name="folder_cover_mode_off">Open folder on tap</string>
+    <string name="folder_sort_alphabetically">Sort A to Z</string>
 
     <string name="show_suggested_apps_at_drawer_top">Show suggested apps at the top of the drawer</string>
 
