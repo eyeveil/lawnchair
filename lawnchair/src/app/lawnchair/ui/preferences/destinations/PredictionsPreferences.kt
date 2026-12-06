@@ -2,15 +2,10 @@ package app.lawnchair.ui.preferences.destinations
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.Process
-import android.provider.Settings
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -21,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.Lifecycle
 import app.lawnchair.predictions.LawnchairPredictionManager
 import app.lawnchair.predictions.LawnchairPredictor
 import app.lawnchair.predictions.NoPredictor
@@ -33,7 +27,7 @@ import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.NavigationActionPreference
-import app.lawnchair.ui.preferences.components.PermissionDialog
+import app.lawnchair.ui.preferences.components.UsageAccessPermissionDialog
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
@@ -41,8 +35,8 @@ import app.lawnchair.ui.preferences.components.controls.MainSwitchPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
+import app.lawnchair.ui.preferences.components.rememberHasUsageAccess
 import app.lawnchair.ui.preferences.navigation.DismissedPredictionApps
-import app.lawnchair.util.lifecycleState
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
 
@@ -74,22 +68,7 @@ private fun AppPredictionsFeature(
     prefs2: PreferenceManager2,
 ) {
     val resources = LocalResources.current
-    val appOps = remember { context.getSystemService(AppOpsManager::class.java) }
-    fun checkPermission() = appOps.checkOpNoThrow(
-        AppOpsManager.OPSTR_GET_USAGE_STATS,
-        Process.myUid(),
-        context.packageName,
-    ) == AppOpsManager.MODE_ALLOWED
-
-    val hasUsageStatsPermission = remember { mutableStateOf(checkPermission()) }
-    val resumed = lifecycleState().isAtLeast(Lifecycle.State.RESUMED)
-
-    if (resumed) {
-        DisposableEffect(context) {
-            hasUsageStatsPermission.value = checkPermission()
-            onDispose {}
-        }
-    }
+    val hasUsageStatsPermission = rememberHasUsageAccess()
 
     val predictionModeAdapter = prefs2.predictionMode.getAdapter()
     val weightedUsageStatsAdapter = prefs2.lawnchairPredictorUseWeightedUsageStats.getAdapter()
@@ -118,7 +97,7 @@ private fun AppPredictionsFeature(
 
             LawnchairPredictor -> LawnchairPredictionSettings(
                 weightedUsageStatsAdapter = weightedUsageStatsAdapter,
-                hasUsageStatsPermission = hasUsageStatsPermission.value,
+                hasUsageStatsPermission = hasUsageStatsPermission,
                 dismissedPredictionAppsSubtitle = dismissedPredictionAppsSubtitle,
             )
 
@@ -134,7 +113,6 @@ private fun LawnchairPredictionSettings(
     dismissedPredictionAppsSubtitle: String,
 ) {
     var showPermissionDialog by remember { mutableStateOf(false) }
-    val context = LocalContext.current
 
     SwitchPreference(
         checked = weightedUsageStatsAdapter.state.value && hasUsageStatsPermission,
@@ -149,25 +127,9 @@ private fun LawnchairPredictionSettings(
         description = stringResource(R.string.prediction_weighted_usage_stats_description),
     )
     if (showPermissionDialog) {
-        PermissionDialog(
-            title = stringResource(id = R.string.missing_usage_access_label),
+        UsageAccessPermissionDialog(
             text = stringResource(id = R.string.missing_usage_access_desc, stringResource(id = R.string.derived_app_name)),
-            isPermanentlyDenied = true,
-            onConfirm = {},
             onDismiss = { showPermissionDialog = false },
-            onGoToSettings = {
-                showPermissionDialog = false
-                val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
-                    data = Uri.fromParts("package", context.packageName, null)
-                }
-                try {
-                    context.startActivity(intent)
-                } catch (_: Exception) {
-                    try {
-                        context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                    } catch (_: Exception) {}
-                }
-            },
         )
     }
     NavigationActionPreference(

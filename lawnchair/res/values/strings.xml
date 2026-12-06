@@ -898,6 +898,12 @@
 
     <!-- App drawer settings -->
     <string name="hidden_apps_label">Hidden apps</string>
+    <string name="drawer_sort_order_label">Sort apps</string>
+    <string name="drawer_sort_order_alphabetical">Alphabetical</string>
+    <string name="drawer_sort_order_most_used">Most used</string>
+    <string name="drawer_sort_usage_access_desc">To sort apps by how often you use them, turn on usage access for <xliff:g id="name" example="Lawnchair">%1$s</xliff:g></string>
+    <string name="drawer_sort_usage_access_missing_label">Turn on usage access</string>
+    <string name="drawer_sort_usage_access_missing_desc">Without usage access, apps stay in alphabetical order</string>
 
     <string name="pref_all_apps_bulk_icon_loading_title">Load apps in bulk</string>
     <string name="pref_all_apps_bulk_icon_loading_description">Load and display icons in bulk instead of individually</string>

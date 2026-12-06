@@ -315,6 +315,11 @@ android {
             }
         }
 
+        testLawn {
+            java.srcDirs = ['lawnchair/tests/unit']
+            kotlin.directories.add('lawnchair/tests/unit')
+        }
+
         github {
             manifest.srcFile "github/AndroidManifest.xml"
         }
@@ -378,6 +383,8 @@ composeCompiler {
 addFrameworkJar('framework-16.jar')
 
 dependencies {
+    testImplementation libs.junit
+
     implementation projects.iconloaderlib
     implementation projects.searchuilib
     implementation projects.animationlib
