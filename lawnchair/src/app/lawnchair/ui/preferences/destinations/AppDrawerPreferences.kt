@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.lawnchair.allapps.DrawerSearchBarPosition
 import app.lawnchair.preferences.PreferenceAdapter
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
@@ -43,6 +44,8 @@ import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.AppDrawerHapticFeedbackPreference
 import app.lawnchair.ui.preferences.components.NavigationActionPreference
 import app.lawnchair.ui.preferences.components.colorpreference.ColorPreference
+import app.lawnchair.ui.preferences.components.controls.ListPreference
+import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
 import app.lawnchair.ui.preferences.components.controls.SliderPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreferenceWithPreview
@@ -54,6 +57,7 @@ import app.lawnchair.ui.preferences.navigation.AppDrawerHiddenApps
 import app.lawnchair.ui.preferences.navigation.Predictions
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.R
+import com.android.launcher3.Utilities
 
 object AppDrawerRoutes {
     const val HIDDEN_APPS = "hiddenApps"
@@ -89,6 +93,10 @@ fun AppDrawerPreferences(
                 subtitle = resources.getQuantityString(R.plurals.apps_count, hiddenApps.size, hiddenApps.size),
             )
             SearchBarPreference(SearchRoute.DRAWER_SEARCH, showLabel = false)
+            // The bottom bar follows the keyboard through WindowInsetsAnimation (Android 11+).
+            if (Utilities.ATLEAST_R && !prefs2.hideAppDrawerSearchBar.getAdapter().state.value) {
+                DrawerSearchBarPositionPreference()
+            }
             NavigationActionPreference(
                 label = stringResource(R.string.suggestion_pref_screen_title),
                 destination = Predictions,
@@ -212,6 +220,18 @@ fun AppDrawerPreferences(
             )
         }
     }
+}
+
+@Composable
+private fun DrawerSearchBarPositionPreference() {
+    ListPreference(
+        adapter = preferenceManager2().drawerSearchBarPosition.getAdapter(),
+        entries = listOf(
+            ListPreferenceEntry(DrawerSearchBarPosition.TOP) { stringResource(R.string.drawer_search_bar_position_top) },
+            ListPreferenceEntry(DrawerSearchBarPosition.BOTTOM) { stringResource(R.string.drawer_search_bar_position_bottom) },
+        ),
+        label = stringResource(R.string.drawer_search_bar_position_label),
+    )
 }
 
 @Composable

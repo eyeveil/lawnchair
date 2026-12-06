@@ -78,6 +78,9 @@
     <!-- Match the search→tabs gap so the app grid sits equally close under the tabs. -->
     <dimen name="all_apps_paged_view_top_padding">8dp</dimen>
     <dimen name="all_apps_header_bottom_padding">4dp</dimen>
+    <!-- Gap between a bottom drawer search bar and the navigation bar or keyboard, and
+         between the status bar and the app list above it. -->
+    <dimen name="all_apps_bottom_search_gap">8dp</dimen>
 
     <!-- smartspace -->
     <dimen name="smartspaceAmbientShadowBlur">1.5dp</dimen>
